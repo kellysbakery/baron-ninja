@@ -4,6 +4,16 @@ import path from "node:path";
 const ROOT = process.cwd();
 const COMICS_DIR = path.join(ROOT, "src", "comics");
 const SRC_DIR = path.join(ROOT, "src");
+const internalChildId = /\bkid-[123]\b/i;
+
+// Only check reader-facing text. Character associations and tags use IDs.
+function checkPublicText(file, record, fields) {
+  for (const field of fields) {
+    if (internalChildId.test(record[field])) {
+      fail(`${file}: use a family relationship or pronoun instead of a child ID in "${field}"`);
+    }
+  }
+}
 
 let errors = 0;
 
@@ -73,6 +83,11 @@ function webPathToSourcePath(webPath) {
 const jsonFiles = walk(COMICS_DIR)
   .filter(file => file.endsWith(".json"));
 
+const castFile = "src/_data/characters.json";
+for (const character of JSON.parse(fs.readFileSync(castFile, "utf8"))) {
+  checkPublicText(`${castFile} (${character.slug})`, character, ["name", "description", "imageAlt"]);
+}
+
 for (const jsonFile of jsonFiles) {
   const relativeJson = path.relative(ROOT, jsonFile);
 
@@ -84,6 +99,8 @@ for (const jsonFile of jsonFiles) {
     fail(`${relativeJson}: invalid JSON: ${error.message}`);
     continue;
   }
+
+  checkPublicText(relativeJson, comic, ["title", "description", "summary", "alt"]);
 
   if (!comic.image) {
     fail(`${relativeJson}: missing "image" property`);
